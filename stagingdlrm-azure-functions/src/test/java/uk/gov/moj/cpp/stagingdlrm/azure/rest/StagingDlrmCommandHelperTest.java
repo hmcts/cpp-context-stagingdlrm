@@ -176,6 +176,21 @@ class StagingDlrmCommandHelperTest {
     }
 
     @Test
+    void shouldTreatAnEmptyFilesArrayAsNoMaterialsAttached() {
+
+        final JsonObject payload = stagingDlrmCommandHelper.generateMigratedCaseSubmissionPayload(
+                minimalCaseInput(),
+                List.of(),
+                manifest("manifest-with-empty-files.json"),
+                FIXED_SUBMISSION_ID, LOCATION);
+
+        assertThat(asString(payload), matchesWholePayload(
+                expected("expected-without-materials.json"),
+                List.of("metadata.id")));
+        assertNull(payload.getJsonArray("materials"));
+    }
+
+    @Test
     void shouldMoveFirstCourtHearingLocationFromCaseDetailsToMigrationSourceSystem() {
         final JsonObject caseInput = readJson(fixture(FIXTURES + "case-minimal.json")
                 .replace("\"initiationCode\": \"H\"", "\"initiationCode\": \"H\", \"firstCourtHearingLocation\": \"B01LY00\""));
