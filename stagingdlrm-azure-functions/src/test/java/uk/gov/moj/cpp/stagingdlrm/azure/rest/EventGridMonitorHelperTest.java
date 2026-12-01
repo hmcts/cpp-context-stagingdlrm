@@ -135,6 +135,31 @@ class EventGridMonitorHelperTest {
     }
 
     @Test
+    void shouldWriteWholeOutcomeWithCaseUrnForFunctionAppLevelRejection() throws Exception {
+        final String libraLocation = "LIBRA/batch1/CASEREF-0001/submission1";
+        final Map<String, Object> event = Map.of(
+                "caseUrn", "CASEREF-0001",
+                "success", "false",
+                "description", "LIBRA case failed schema validation at the Function App gate"
+        );
+        when(context.getLogger()).thenReturn(logger);
+
+        eventGridMonitorHelper.processEvent(event, libraLocation, FILE_NAME);
+
+        final ArgumentCaptor<InputStream> inputStreamCaptor = ArgumentCaptor.forClass(InputStream.class);
+        verify(blobCloudStorage).uploadToStorage(inputStreamCaptor.capture(), anyLong(),
+                eq(libraLocation + File.separator + FILE_NAME));
+
+        final String uploadedContent = new String(inputStreamCaptor.getValue().readAllBytes(), UTF_8);
+        final JsonObject json = Json.createReader(new StringReader(uploadedContent)).readObject();
+        assertEquals(3, json.size(), () -> "outcome should carry exactly caseUrn, success, description: " + json);
+        assertEquals("CASEREF-0001", json.getString("caseUrn"),
+                () -> "caseUrn must be the extracted prosecutorCaseReference: " + json);
+        assertFalse(json.getBoolean("success"));
+        assertEquals("LIBRA case failed schema validation at the Function App gate", json.getString("description"));
+    }
+
+    @Test
     void shouldNotReinitializeBlobCloudStorageIfAlreadyPresent() {
         final Map<String, Object> event = Map.of(
                 "caseUrn", "URN:12345",

@@ -36,7 +36,7 @@
         <jmeter-lightning-maven-plugin>0.1.1</jmeter-lightning-maven-plugin>
         <stream-transformation-tool-api.version>7.0.0</stream-transformation-tool-api.version>
         <coredomain.version>25.104.7</coredomain.version>
-        <pcfdlrm.version>25.104.28</pcfdlrm.version>
+        <pcfdlrm.version>25.104.42-LIBRA1-SNAPSHOT</pcfdlrm.version>
         <system.id-mapper.version>25.104.0</system.id-mapper.version>
         <progression.version>17.104.308</progression.version>
     </properties>
@@ -53,6 +53,7 @@
         <module>stagingdlrm-datatypes-common</module>
         <module>stagingdlrm-event-sources</module>
         <module>stagingdlrm-healthchecks</module>
+        <module>stagingdlrm-test-support</module>
         <module>stagingdlrm-azure-functions</module>
         <module>stagingdlrm-testharness</module>
     </modules>
