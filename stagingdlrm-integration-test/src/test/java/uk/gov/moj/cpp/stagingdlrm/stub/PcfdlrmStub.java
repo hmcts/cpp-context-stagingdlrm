@@ -15,14 +15,18 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.regex.Pattern.quote;
 import static org.apache.http.HttpStatus.SC_ACCEPTED;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static uk.gov.justice.service.wiremock.testutil.InternalEndpointMockUtils.stubPingFor;
 import static uk.gov.moj.cpp.stagingdlrm.helper.StubUtil.setupUsersGroupQueryStub;
+import static uk.gov.moj.cpp.stagingdlrm.test.WholePayloadMatcher.matchesWholePayload;
 
 import java.util.List;
 
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import com.github.tomakehurst.wiremock.matching.StringValuePattern;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 
 public class PcfdlrmStub {
     public static String RECEIVE_MIGRATE_CASE_FILE = ".*/command/api/rest/pcfdlrm/receive-migrated-case-file";
@@ -44,6 +48,15 @@ public class PcfdlrmStub {
                     expectedValue -> requestPatternBuilder.withRequestBody(containing(expectedValue))
             );
             verify(requestPatternBuilder);
+        });
+    }
+
+    public static void verifyReceiveCaseFileBody(final String submissionId, final String expectedBody, final List<String> excludedPaths) {
+        await().atMost(30, SECONDS).pollInterval(1, SECONDS).untilAsserted(() -> {
+            final List<LoggedRequest> requests = findAll(postRequestedFor(urlPathMatching(RECEIVE_MIGRATE_CASE_FILE))
+                    .withRequestBody(containing(submissionId)));
+            assertFalse(requests.isEmpty(), "No receive-migrated-case-file request captured for submissionId: " + submissionId);
+            assertThat(requests.get(requests.size() - 1).getBodyAsString(), matchesWholePayload(expectedBody, excludedPaths));
         });
     }
 
