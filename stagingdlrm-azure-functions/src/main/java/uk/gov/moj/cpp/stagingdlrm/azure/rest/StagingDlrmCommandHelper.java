@@ -36,6 +36,7 @@ import org.apache.http.ssl.TrustStrategy;
 
 public class StagingDlrmCommandHelper {
 
+    private static final String FILES = "files";
     private static final String FILE_TYPE = "fileType";
     private static final String DOCUMENT_TYPE = "documentType";
     private static final String UPLOADED_DATE_TIME = "uploadedDateTime";
@@ -83,7 +84,7 @@ public class StagingDlrmCommandHelper {
 
         final JsonArrayBuilder materialJsonArrayBuilder = createArrayBuilder();
 
-        final boolean materialAttached = metadataInput.containsKey("files");
+        final boolean materialAttached = metadataInput.containsKey(FILES) && !metadataInput.getJsonArray(FILES).isEmpty();
         loggerHelper.logInfo(context, submissionId, "Material attached: {0}", materialAttached);
 
         final JsonObjectBuilder metadataJsonBuilder = createObjectBuilder();
@@ -92,43 +93,13 @@ public class StagingDlrmCommandHelper {
 
         if (materialAttached) {
 
-            final JsonArray metadataInputJsonArray = metadataInput.getJsonArray("files");
+            final JsonArray metadataInputJsonArray = metadataInput.getJsonArray(FILES);
 
             metadataJsonBuilder.add("numberOfMaterials", metadataInputJsonArray.size());
 
             for (int i = 0, size = metadataInputJsonArray.size(); i < size; i++) {
 
-                final JsonObject metadataInputJsonArrayJsonObject = metadataInputJsonArray.getJsonObject(i);
-
-                final String fileName = metadataInputJsonArrayJsonObject.getString("fileName");
-
-                final Optional<String> materialFileOptional = materialFiles.stream().filter(materialFile -> materialFile.endsWith(fileName)).findFirst();
-
-                if (materialFileOptional.isEmpty()) {
-                    loggerHelper.logInfo(context, submissionId, "No matching material file found for fileName: {0}", fileName);
-                }
-
-                final String materialFile = materialFileOptional.orElse("");
-
-                final JsonObjectBuilder materialJsonBuilder = createObjectBuilder();
-
-                materialJsonBuilder.add("id", UUID.randomUUID().toString());
-
-                if(nonNull(metadataInputJsonArrayJsonObject.get(FILE_TYPE))) {
-                    materialJsonBuilder.add(FILE_TYPE, metadataInputJsonArrayJsonObject.getString(FILE_TYPE));
-                }
-
-                if(nonNull(metadataInputJsonArrayJsonObject.get(DOCUMENT_TYPE))) {
-                    materialJsonBuilder.add(DOCUMENT_TYPE, metadataInputJsonArrayJsonObject.getInt(DOCUMENT_TYPE));
-                }
-
-                if(nonNull(metadataInputJsonArrayJsonObject.get(UPLOADED_DATE_TIME))) {
-                    materialJsonBuilder.add(RECEIVED_DATE_TIME, metadataInputJsonArrayJsonObject.getString(UPLOADED_DATE_TIME));
-                }
-
-                addMaterialFileDetails(materialJsonBuilder, materialFile);
-
-                materialJsonArrayBuilder.add(materialJsonBuilder.build());
+                materialJsonArrayBuilder.add(buildMaterial(metadataInputJsonArray.getJsonObject(i), materialFiles, submissionId));
             }
         } else {
             metadataJsonBuilder.add("numberOfMaterials", 0);
@@ -167,6 +138,39 @@ public class StagingDlrmCommandHelper {
                 .request()
                 .headers(headers)
                 .post(entity);
+    }
+
+    private JsonObject buildMaterial(final JsonObject fileEntry, final List<String> materialFiles, final String submissionId) {
+
+        final String fileName = fileEntry.getString("fileName");
+
+        final Optional<String> materialFileOptional = materialFiles.stream().filter(materialFile -> materialFile.endsWith(fileName)).findFirst();
+
+        if (materialFileOptional.isEmpty()) {
+            loggerHelper.logInfo(context, submissionId, "No matching material file found for fileName: {0}", fileName);
+        }
+
+        final String materialFile = materialFileOptional.orElse("");
+
+        final JsonObjectBuilder materialJsonBuilder = createObjectBuilder();
+
+        materialJsonBuilder.add("id", UUID.randomUUID().toString());
+
+        if (nonNull(fileEntry.get(FILE_TYPE))) {
+            materialJsonBuilder.add(FILE_TYPE, fileEntry.getString(FILE_TYPE));
+        }
+
+        if (nonNull(fileEntry.get(DOCUMENT_TYPE))) {
+            materialJsonBuilder.add(DOCUMENT_TYPE, fileEntry.getInt(DOCUMENT_TYPE));
+        }
+
+        if (nonNull(fileEntry.get(UPLOADED_DATE_TIME))) {
+            materialJsonBuilder.add(RECEIVED_DATE_TIME, fileEntry.getString(UPLOADED_DATE_TIME));
+        }
+
+        addMaterialFileDetails(materialJsonBuilder, materialFile);
+
+        return materialJsonBuilder.build();
     }
 
     private void addMaterialFileDetails(final JsonObjectBuilder materialJsonBuilder, final String materialFile) {

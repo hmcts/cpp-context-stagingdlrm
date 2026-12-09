@@ -215,10 +215,11 @@ generateMigratedCaseSubmissionPayload() — StagingDlrmCommandHelper.java:72
 Inputs:  caseJsonInput, manifestJsonInput, materialFiles (blob paths), submissionId, azureLocation
 
 Steps:
-  1. manifest.json "files" array present?
+  1. manifest.json "files" array present and non-empty?
        YES → numberOfMaterials = files[].length
-       NO  → numberOfMaterials = 0, no materials array
-             (confirmed by test shouldProcessTimerTriggerSuccessfullyWhenNoMaterialsAreAttached)
+       NO  → numberOfMaterials = 0, no materials array ("files" absent or "files": [])
+             (confirmed by tests shouldProcessTimerTriggerSuccessfullyWhenNoMaterialsAreAttached
+              and shouldTreatAnEmptyFilesArrayAsNoMaterialsAttached)
 
   2. For each entry in manifest "files":
        { fileName, fileType, documentType }
