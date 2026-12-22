@@ -2,14 +2,6 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> **Branch note — `team/25.104.x`.** This branch is cut from `main` for the DD-43191 Java 25 upgrade
-> epic. It does **not** carry the LIBRA-era work that lives on `team/libra1`: the `*-test-support`
-> module and its scenario-test DSL, the source-system-keyed Function App validators, the
-> `docs/analysis/libra-ingestion/` schema study and `tools/` (whose own `.gitignore` is therefore absent
-> — the root one guards its leftovers). Anything describing those is out of
-> scope here — see `docs/pipeline/adrs/DD-43191-j25-parity-method.md` decision 7 for the
-> J25 stories' scope against what this branch actually contains.
-
 ## Build & Test Commands
 
 ```bash
@@ -59,12 +51,17 @@ writers) see `docs/architecture/dlrm-flow-reference.md`. `docs/architecture/mate
 continues the trace of material (document) files past pcfdlrm into Material/Alfresco/Progression. Both
 predate the Java 25 work, so their version pins are the J17 ones — read them as the *before* picture.
 
-`docs/architecture/` holds settled reference material for the service as it is today. Pre-pipeline
-investigation — feasibility studies, schema deltas, behavioural-change reports —
-lives in `docs/analysis/<topic>/`; this is the "supporting analysis" that story `00-input-brief.md`
-files link to. Each topic folder is **self-contained**: the write-ups, the source data they derive
-from, and any generated artefacts sit together. `docs/analysis/j25-upgrade/` is the worked example on
-this branch — the behavioural-change investigation report behind the DD-43191 Java 25 epic.
+`docs/architecture/` holds only settled reference material for the service as it is today. Pre-pipeline investigation — feasibility studies, schema deltas, sizing drafts — lives in `docs/analysis/<topic>/`; this is the "supporting analysis" that story `00-input-brief.md` files link to. Each topic folder is **self-contained**: the write-ups, the source data they derive from, and the generated artefacts all sit together. `docs/analysis/libra-ingestion/` is the worked example — `libra-ingestion-analysis.md` and `libra-schema-impact.md`, the source `.xlsx` workbook, the generated `schema/` tree, and `libra-schema-impact.csv`.
+
+`tools/schema-gen/` generates those LIBRA artefacts (Python 3 stdlib only, no `openpyxl`). Three scripts: `flatten-canonical-schema.py` inlines a multi-file schema set into one diffable document — run once for the canonical `stagingdlrm-domain-value-schema` and once for the func-app's own copies under `stagingdlrm-azure-functions/src/main/resources`; `generate-dlrm-schema.py` emits the LIBRA schema from the workbook, read **against** the two live contracts (`--reference`, the flattened canonical schema, and `--xhibit`, `schema/xhibit/dlrm-xhibit-0.12.json`) — see below; `build-schema-impact.py` produces `libra-schema-impact.csv`, one row per payload field with its status in each schema (func-app / canonical / pcfdlrm / Progression) and the change each needs.
+
+**Only LIBRA is generated from the workbook.** XHIBIT is already in production, so its contract is read from the two live schema sets rather than re-derived; the func-app's resources are the XHIBIT gate and are not modified by this tooling.
+
+**The LIBRA schema is shareable; its provenance sidecar is not.** `generate-dlrm-schema.py` writes two files: `schema/libra/dlrm-libra-0.13.json`, which is safe to send to the LIBRA extract team and the func-app owner — no workbook references, no sheet names, no row numbers, no internal notes, and the same shape and conventions as `schema/xhibit/dlrm-xhibit-0.12.json` down to definition and property order — and `dlrm-libra-0.13.provenance.json` beside it, which holds everything the workbook says (sheet field name, Format cell, per-case-type mandatoriness, business rules, comments, row numbers) keyed by JSONPath, plus a `deviations` list of every point where the contract overrode the sheet. **Keep it that way: internal detail belongs in the sidecar, never in the schema.**
+
+**The workbook is not the naming or typing authority.** For any field the live contract already models, the contract's property **name** and **definition** are emitted verbatim, not the workbook's label or Format-cell derivation. `required` is the one thing taken from the sheet — the intersection of its case-type columns, and, for a definition the contract reuses in several places, the intersection of the sections sharing it (so a parent guardian's mandatory address does not become mandatory for every defendant). Lookup is per **container**, so `officerInCase.surname` stays LIBRA-only while `personalInformation.surname` resolves, and the parent-guardian block resolves against the contract's own `oneOf` branches. Every sheet-vs-contract disagreement is classified in the run's report as a conflict, an unstated Format cell, or the contract merely being looser. `build-schema-impact.py` reads the sidecar (`--provenance`), so the impact matrix still compares what LIBRA **supplies** against what canonical **declares** — without it that comparison would be canonical against itself.
+
+Every script takes its inputs as parameters (`--workbook`, `--source`, `--root`, `--canonical`, `--funcapp`, `--pcfdlrm`, …) with the committed locations as defaults, and **writes to the current directory unless given `--out-dir`/`--out`** — so an ad-hoc run never touches the repo. To refresh what is committed, run `./tools/schema-gen/regenerate.sh`, which runs all four steps in dependency order against `docs/analysis/libra-ingestion/`. Regeneration is deterministic: a clean run reproduces the committed artefacts byte-for-byte. The curated pcfdlrm/core claims in `build-schema-impact.py` are re-verified against the sibling repo checkouts on every run and a stale claim fails the run, so the CSV cannot quietly rot.
 
 ### End-to-End Flow
 
@@ -153,7 +150,7 @@ Build agents require `ubuntu-j25` capability (Java 25).
 
 ### Reconciliation Tooling
 
-`tools/reconciliation/` holds standalone bash/Python/SQL scripts (not part of the Maven build) that cross-reference a migration batch across Blob Storage → stagingdlrm → pcfdlrm → Listing to produce a per-case CSV reconciliation report — see `docs/reconciliation/reconciliation-plan.md` for the design and `docs/reconciliation/*-csv-fields.md` for each report's column reference. Run `./tools/reconciliation/run-all.sh <batch_id>` to execute the full pipeline; each stage script is independently runnable. All CSV output goes to `reconciliation/output/` (gitignored); `reconciliation/archived/` holds manually filed-away past runs.
+`tools/reconciliation/` holds standalone bash/Python/SQL scripts (not part of the Maven build) that cross-reference a migration batch across Blob Storage → stagingdlrm → pcfdlrm → Listing to produce a per-case CSV reconciliation report — see `tools/reconciliation/README.md`, the single authoritative reference for this directory: `## Key design facts` for the design, `## Report field reference` for each report's columns, plus environment variables, usage and known limitations. Run `./tools/reconciliation/run-all.sh <batch_id>` to execute the full pipeline; each stage script is independently runnable. All CSV output goes to `reconciliation/output/` (gitignored); `reconciliation/archived/` holds manually filed-away past runs.
 
 ### Key Dependencies (from parent POM)
 
@@ -182,6 +179,14 @@ local overrides needed for that part of the codebase.
 - **Do NOT use:** `springboot-service-from-template`, `springboot-api-from-template`,
   `terraform-validate`, `helm-config-validator` — no Spring Boot, Terraform, or Helm chart
   in this repo.
+- **One real delta — `tools/reconciliation/`:** standalone bash/Python3(stdlib)/SQL
+  scripts, not part of the Maven build. No JUnit, no Maven test/CI wiring for this
+  directory. Read `tools/reconciliation/README.md` first when a pipeline stage touches
+  this directory — it's the authoritative context (design facts, env vars, CSV field
+  reference, known limitations), not the plugin's generic `tech-stack.md`. `test-engineer`
+  should scope tests to Python's stdlib `unittest` (no new dependency); `ci-orchestrator`'s
+  Maven-triggered CI does not cover this directory — verification is a manual run against
+  a real batch in a dev/sandbox environment.
 - **ADRs are named `<JIRA-KEY>-<slug>.md`, never numbered.** `docs/pipeline/adrs/DD-43191-j25-parity-method.md`.
   A sequential number has to be allocated by someone at authoring time, which cannot work with stories
   running in parallel on separate branches: two authors both reach for the next integer and neither sees
@@ -201,7 +206,7 @@ local overrides needed for that part of the codebase.
   plus a shared `docs/pipeline/adrs/` for any architecturally-significant decision. Both Jira
   keys sit in the directory name, so an epic's stories sort together and either key is
   greppable without opening a file — e.g. `DD-43067-DD-43078-test-hardening/`. A ticket with no
-  parent epic keeps the single-key form, and
+  parent epic keeps the single-key form (`DD-43014-reconciliation-report-enhancements/`), and
   existing directories are not renamed retroactively.
 - **Each story directory is self-contained.** An SDLC stage run against one story must not need
   another story's files — epic-level framing (the epic's goal, cross-cutting design decisions,
