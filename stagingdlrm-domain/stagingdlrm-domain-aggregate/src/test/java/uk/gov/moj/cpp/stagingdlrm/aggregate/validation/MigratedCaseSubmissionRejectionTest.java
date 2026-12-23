@@ -57,7 +57,8 @@ class MigratedCaseSubmissionRejectionTest {
 
         final MigratedCaseSubmissionProcessed processed = (MigratedCaseSubmissionProcessed) events.get(1);
         assertThat(processed.getMigratedCaseSubmissionProcessed().getProcessingIsSuccessful(), is(false));
-        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(), is(VALIDATION_FAILED));
+        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(),
+                is(VALIDATION_FAILED + ": Missing required field: $.migratedCase.caseDetails.dateReceived"));
 
         for (final Object event : events) {
             assertThat(event, is(not(instanceOf(MigratedCaseSubmissionReceived.class))));
@@ -97,7 +98,8 @@ class MigratedCaseSubmissionRejectionTest {
 
         final MigratedCaseSubmissionProcessed processed = (MigratedCaseSubmissionProcessed) events.get(1);
         assertThat(processed.getMigratedCaseSubmissionProcessed().getProcessingIsSuccessful(), is(false));
-        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(), is(VALIDATION_FAILED));
+        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(),
+                is(VALIDATION_FAILED + ": Missing required field: $.migratedCase.hearings[*].courtRoomId"));
 
         for (final Object event : events) {
             assertThat(event, is(not(instanceOf(MigratedCaseSubmissionReceived.class))));
@@ -120,7 +122,8 @@ class MigratedCaseSubmissionRejectionTest {
 
         final MigratedCaseSubmissionProcessed processed = (MigratedCaseSubmissionProcessed) events.get(1);
         assertThat(processed.getMigratedCaseSubmissionProcessed().getProcessingIsSuccessful(), is(false));
-        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(), is(VALIDATION_FAILED));
+        assertThat(processed.getMigratedCaseSubmissionProcessed().getDescription(),
+                is(VALIDATION_FAILED + ": " + rejected.getValidationErrors().get(0).getMessage()));
 
         for (final Object event : events) {
             assertThat(event, is(not(instanceOf(MigratedCaseSubmissionReceived.class))));
