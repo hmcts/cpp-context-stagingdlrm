@@ -1,5 +1,6 @@
 package uk.gov.moj.cpp.stagingdlrm.aggregate;
 
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Stream.builder;
 import static uk.gov.justice.domain.aggregate.matcher.EventSwitcher.match;
 import static uk.gov.justice.domain.aggregate.matcher.EventSwitcher.otherwiseDoNothing;
@@ -81,7 +82,7 @@ public class MigratedCaseSubmissionAggregate implements Aggregate {
                     .withValidationErrors(toEventErrors(validationErrors))
                     .build());
             final String caseUrn = migratedCaseSubmission.getMigratedCase().getCaseDetails().getProsecutorCaseReference();
-            builder.add(processedFailure(migratedCaseSubmission.getSubmissionId(), caseUrn, VALIDATION_FAILED,
+            builder.add(processedFailure(migratedCaseSubmission.getSubmissionId(), caseUrn, validationFailedDescription(validationErrors),
                     migratedCaseSubmission.getAzureLocation(), null));
             return apply(builder.build());
         }
@@ -96,6 +97,12 @@ public class MigratedCaseSubmissionAggregate implements Aggregate {
                         .withMessage(error.message())
                         .build())
                 .toList();
+    }
+
+    private static String validationFailedDescription(final List<ValidationError> validationErrors) {
+        return VALIDATION_FAILED + ": " + validationErrors.stream()
+                .map(ValidationError::message)
+                .collect(joining("; "));
     }
 
     public Stream<Object> recordMigratedCaseSubmissionOutput(final MigratedCaseSubmissionProcessedOutput payload) {

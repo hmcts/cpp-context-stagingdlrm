@@ -112,7 +112,8 @@ class ValidationRuleRejectionIT extends AbstractTestHelper {
         assertThat(validationErrors.size(), is(1));
         assertThat(validationErrors.getJsonObject(0).getString("jsonPath"), is(expectedJsonPath));
 
-        verifyPrivateEvents(processedConsumer, UUID.fromString(submissionId), caseUrn, false, VALIDATION_FAILED);
+        verifyPrivateEvents(processedConsumer, UUID.fromString(submissionId), caseUrn, false,
+                VALIDATION_FAILED + ": " + validationErrors.getJsonObject(0).getString("message"));
 
         verifyReceiveCaseFileNotRequestedFor(submissionId);
     }
